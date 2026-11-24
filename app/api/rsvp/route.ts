@@ -25,23 +25,65 @@ export async function POST(request: Request) {
     );
   }
 
-  const { fullName, email, willAttend, guestCount, messageForBaby, dietaryRestrictions, allowPublicMessage } =
-    parsed.data;
+  const {
+    fullName,
+    email,
+    willAttend,
+    adultCount,
+    childCount,
+    guestCount,
+    messageForBaby,
+    dietaryRestrictions,
+    allowPublicMessage,
+  } = parsed.data;
 
   const supabase = createClient();
 
   // Le nombre de personnes et les allergies n'ont de sens que si on assiste :
   // on les ignore côté serveur en cas de refus, peu importe ce que le
   // formulaire a envoyé (défense en profondeur, pas seulement côté client).
-  const { error } = await supabase.from("rsvp_responses").insert({
+  // guest_count reste le total (adultes + enfants). Un ancien formulaire qui
+  // n'enverrait que guestCount est conservé tel quel (répartition "à préciser").
+  let adults: number | null = null;
+  let children: number | null = null;
+  let total = 0;
+  if (!willAttend) {
+    adults = 0;
+    children = 0;
+  } else if (adultCount != null) {
+    adults = adultCount;
+    children = childCount ?? 0;
+    total = adults + children;
+  } else {
+    total = guestCount!;
+  }
+
+  const baseRow = {
     full_name: fullName,
     email,
-    guest_count: willAttend ? guestCount! : 0,
+    guest_count: total,
     will_attend: willAttend,
     message_for_baby: messageForBaby || null,
     dietary_restrictions: willAttend ? dietaryRestrictions || null : null,
     allow_public_message: allowPublicMessage ?? false,
-  });
+  };
+
+  let { error } = await supabase
+    .from("rsvp_responses")
+    .insert({ ...baseRow, adult_count: adults, child_count: children });
+
+  // Filet de sécurité : si la migration SQL adultes/enfants n'a pas encore été
+  // exécutée, les nouvelles colonnes n'existent pas. On enregistre alors la
+  // réponse avec le total seulement (si ≤ 5, l'ancienne limite de la base)
+  // plutôt que de perdre la réponse d'un·e invité·e.
+  const missingColumn =
+    error &&
+    (error.code === "PGRST204" ||
+      error.code === "42703" ||
+      /adult_count|child_count/.test(error.message ?? ""));
+  if (missingColumn && total <= 5) {
+    ({ error } = await supabase.from("rsvp_responses").insert(baseRow));
+  }
 
   if (error) {
     console.error("Erreur d'insertion RSVP :", error);

@@ -3,11 +3,17 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// Permet à l'administrateur de corriger manuellement une présence, ou de
-// retirer uniquement le message pour bébé (sans supprimer tout le RSVP).
+// Permet à l'administrateur de corriger manuellement une présence ou le nombre
+// d'adultes / d'enfants, ou de retirer uniquement le message pour bébé (sans
+// supprimer tout le RSVP).
 // (protégé par le middleware, voir lib/supabase/middleware.ts)
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
-  let body: { willAttend?: boolean; clearMessage?: boolean };
+  let body: {
+    willAttend?: boolean;
+    adultCount?: number;
+    childCount?: number;
+    clearMessage?: boolean;
+  };
   try {
     body = await request.json();
   } catch {
@@ -15,6 +21,23 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   }
 
   const update: Record<string, unknown> = {};
+
+  // Adultes + enfants : guest_count reste toujours le total des deux. Mêmes
+  // limites que la base (0 à 10 chacun, 10 au total) ; 0 adulte et 0 enfant =
+  // réponse "absent·e".
+  if (body.adultCount !== undefined || body.childCount !== undefined) {
+    const { adultCount, childCount } = body;
+    const valid = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 10;
+    if (!valid(adultCount) || !valid(childCount) || adultCount! + childCount! > 10) {
+      return NextResponse.json(
+        { message: "Adultes et enfants doivent être des entiers de 0 à 10 (10 personnes au total)." },
+        { status: 400 },
+      );
+    }
+    update.adult_count = adultCount;
+    update.child_count = childCount;
+    update.guest_count = adultCount! + childCount!;
+  }
 
   if (body.willAttend !== undefined) {
     if (typeof body.willAttend !== "boolean") {

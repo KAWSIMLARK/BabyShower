@@ -31,7 +31,8 @@ export function RsvpForm() {
       willAttend: true,
       fullName: "",
       email: "",
-      guestCount: 1,
+      adultCount: 1,
+      childCount: 0,
       messageForBaby: "",
       dietaryRestrictions: "",
       allowPublicMessage: false,
@@ -40,6 +41,9 @@ export function RsvpForm() {
 
   const messageValue = form.watch("messageForBaby") ?? "";
   const willAttend = form.watch("willAttend");
+  const adultCount = Number(form.watch("adultCount") ?? 1);
+  const childCount = Number(form.watch("childCount") ?? 0);
+  const totalPeople = adultCount + childCount;
 
   async function onSubmit(values: RsvpFormValues) {
     setServerError(null);
@@ -141,26 +145,65 @@ export function RsvpForm() {
       </div>
 
       {willAttend && (
-        <div className="grid gap-2">
-          <Label htmlFor="guestCount">Nombre de personnes (vous inclus·e) *</Label>
-          <Select
-            defaultValue="1"
-            onValueChange={(value) => form.setValue("guestCount", Number(value), { shouldValidate: true })}
-          >
-            <SelectTrigger id="guestCount" aria-invalid={!!form.formState.errors.guestCount}>
-              <SelectValue placeholder="Sélectionnez" />
-            </SelectTrigger>
-            <SelectContent>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <SelectItem key={n} value={String(n)}>
-                  {n} {n === 1 ? "personne" : "personnes"}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {form.formState.errors.guestCount && (
-            <p className="text-sm text-destructive">{form.formState.errors.guestCount.message}</p>
-          )}
+        <div className="grid gap-3">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="adultCount">Adultes (vous inclus·e) *</Label>
+              <Select
+                defaultValue="1"
+                onValueChange={(value) =>
+                  form.setValue("adultCount", Number(value), { shouldValidate: true })
+                }
+              >
+                <SelectTrigger id="adultCount" aria-invalid={!!form.formState.errors.adultCount}>
+                  <SelectValue placeholder="Sélectionnez" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n} {n === 1 ? "adulte" : "adultes"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {form.formState.errors.adultCount && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.adultCount.message}
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="childCount">Enfants</Label>
+              <Select
+                defaultValue="0"
+                onValueChange={(value) =>
+                  form.setValue("childCount", Number(value), { shouldValidate: true })
+                }
+              >
+                <SelectTrigger id="childCount" aria-invalid={!!form.formState.errors.childCount}>
+                  <SelectValue placeholder="Sélectionnez" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <SelectItem key={n} value={String(n)}>
+                      {n === 0 ? "Aucun enfant" : `${n} ${n === 1 ? "enfant" : "enfants"}`}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {form.formState.errors.childCount && (
+                <p className="text-sm text-destructive">
+                  {form.formState.errors.childCount.message}
+                </p>
+              )}
+            </div>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Total : {totalPeople} {totalPeople === 1 ? "personne" : "personnes"} (
+            {adultCount} {adultCount === 1 ? "adulte" : "adultes"}
+            {childCount > 0 ? ` + ${childCount} ${childCount === 1 ? "enfant" : "enfants"}` : ""})
+          </p>
         </div>
       )}
 

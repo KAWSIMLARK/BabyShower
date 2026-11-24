@@ -459,3 +459,32 @@ create policy "Seuls les utilisateurs authentifiés peuvent modifier le statut d
 --   - Auto Confirm User : coché
 --
 -- Ensuite, connecte-toi sur /admin/login avec ce courriel et ce mot de passe.
+
+-- =============================================================================
+-- RSVP : adultes / enfants (pour calculer la nourriture)
+-- Migration additive — voir aussi rsvp-adultes-enfants.sql (même contenu).
+-- guest_count reste le total (adultes + enfants). Pour les anciennes réponses,
+-- adult_count / child_count restent NULL ("à préciser" dans /admin).
+-- =============================================================================
+
+alter table public.rsvp_responses
+  add column if not exists adult_count integer,
+  add column if not exists child_count integer;
+
+alter table public.rsvp_responses
+  drop constraint if exists rsvp_responses_adult_count_check;
+alter table public.rsvp_responses
+  add constraint rsvp_responses_adult_count_check
+  check (adult_count is null or (adult_count >= 0 and adult_count <= 10));
+
+alter table public.rsvp_responses
+  drop constraint if exists rsvp_responses_child_count_check;
+alter table public.rsvp_responses
+  add constraint rsvp_responses_child_count_check
+  check (child_count is null or (child_count >= 0 and child_count <= 10));
+
+alter table public.rsvp_responses
+  drop constraint if exists rsvp_responses_guest_count_check;
+alter table public.rsvp_responses
+  add constraint rsvp_responses_guest_count_check
+  check (guest_count >= 0 and guest_count <= 10);

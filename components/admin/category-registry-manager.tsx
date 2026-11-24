@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus, Trash2, Pencil, Check, X, ArrowLeftRight, type LucideIcon } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  ArrowLeftRight,
+  RotateCcw,
+  type LucideIcon,
+} from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -209,6 +218,37 @@ export function CategoryRegistryManager({
     }
   }
 
+  // Remet un article en ligne s'il a été réservé par erreur (« Je l'offre »
+  // cliqué à tort). Fonctionne aussi quand le cadenas est actif : on ne lit
+  // jamais le statut, on force seulement « disponible », donc rien n'est
+  // révélé sur ce qui a été offert.
+  async function handleRestore(item: GiftItemRow) {
+    const confirmed = window.confirm(
+      locked
+        ? `Remettre "${item.name}" en ligne ? S'il était déjà disponible, rien ne change.`
+        : `Remettre "${item.name}" en ligne dans la liste publique ?`,
+    );
+    if (!confirmed) return;
+    setTogglingPurchasedId(item.id);
+    try {
+      const response = await fetch(`/api/admin/registry/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isPurchased: false }),
+      });
+      if (response.ok) {
+        setItems((prev) =>
+          prev.map((i) => (i.id === item.id ? { ...i, is_purchased: false } : i)),
+        );
+      } else {
+        const data = await response.json().catch(() => null);
+        window.alert(data?.message ?? "Impossible de remettre cet article en ligne.");
+      }
+    } finally {
+      setTogglingPurchasedId(null);
+    }
+  }
+
   async function handleDelete(item: GiftItemRow) {
     const confirmed = window.confirm(`Supprimer "${item.name}" ?`);
     if (!confirmed) return;
@@ -374,6 +414,18 @@ export function CategoryRegistryManager({
                   )}
                   {item.description && (
                     <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
+                  )}
+                  {(locked || item.is_purchased) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      disabled={togglingPurchasedId === item.id}
+                      onClick={() => handleRestore(item)}
+                      title="À utiliser si quelqu'un a cliqué sur « Je l'offre » par erreur"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Remettre en ligne
+                    </Button>
                   )}
                 </div>
                 <div className="flex shrink-0 gap-1">

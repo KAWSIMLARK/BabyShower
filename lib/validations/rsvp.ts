@@ -24,11 +24,25 @@ export const rsvpSchema = z
       .min(1, "L'adresse courriel est requise.")
       .email("Veuillez entrer une adresse courriel valide."),
     // Requis seulement si on assiste : voir le superRefine ci-dessous.
+    // adultCount + childCount remplacent guestCount (gardé pour compatibilité
+    // avec un ancien formulaire encore ouvert dans un navigateur).
+    adultCount: z.coerce
+      .number()
+      .int()
+      .min(1, "Il doit y avoir au moins 1 adulte.")
+      .max(6, "Le nombre d'adultes doit être entre 1 et 6.")
+      .optional(),
+    childCount: z.coerce
+      .number()
+      .int()
+      .min(0, "Le nombre d'enfants doit être entre 0 et 4.")
+      .max(4, "Le nombre d'enfants doit être entre 0 et 4.")
+      .optional(),
     guestCount: z.coerce
       .number()
       .int()
-      .min(1, "Le nombre de personnes doit être entre 1 et 5.")
-      .max(5, "Le nombre de personnes doit être entre 1 et 5.")
+      .min(1, "Le nombre de personnes doit être entre 1 et 10.")
+      .max(10, "Le nombre de personnes doit être entre 1 et 10.")
       .optional(),
     messageForBaby: z
       .string()
@@ -45,11 +59,11 @@ export const rsvpSchema = z
     allowPublicMessage: z.boolean().optional().default(false),
   })
   .superRefine((data, ctx) => {
-    if (data.willAttend && data.guestCount == null) {
+    if (data.willAttend && data.adultCount == null && data.guestCount == null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["guestCount"],
-        message: "Veuillez sélectionner un nombre de personnes.",
+        path: ["adultCount"],
+        message: "Veuillez indiquer le nombre d'adultes.",
       });
     }
   });

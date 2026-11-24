@@ -1,7 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Users, CheckCircle2, XCircle, Trash2, MessageSquareX } from "lucide-react";
+import {
+  Download,
+  Users,
+  CheckCircle2,
+  XCircle,
+  Trash2,
+  MessageSquareX,
+  UserRound,
+  Baby,
+} from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +21,9 @@ export type RsvpRow = {
   full_name: string;
   email: string;
   guest_count: number;
+  // Répartition adultes / enfants (null = ancienne réponse, "à préciser").
+  adult_count: number | null;
+  child_count: number | null;
   will_attend: boolean;
   message_for_baby: string | null;
   dietary_restrictions: string | null;
@@ -23,6 +35,8 @@ function toCsv(rows: RsvpRow[]) {
     "Nom complet",
     "Courriel",
     "Nombre de personnes",
+    "Adultes",
+    "Enfants",
     "Présence confirmée",
     "Message pour bébé",
     "Allergies / restrictions",
@@ -37,6 +51,8 @@ function toCsv(rows: RsvpRow[]) {
       row.full_name,
       row.email,
       String(row.guest_count),
+      row.adult_count == null ? "" : String(row.adult_count),
+      row.child_count == null ? "" : String(row.child_count),
       row.will_attend ? "Oui" : "Non",
       row.message_for_baby ?? "",
       row.dietary_restrictions ?? "",
@@ -50,6 +66,12 @@ function toCsv(rows: RsvpRow[]) {
   return [headers.map(escape).join(","), ...lines].join("\n");
 }
 
+// Options des listes déroulantes : on ajoute toujours la valeur actuelle, au cas
+// où elle sortirait de la plage habituelle (ancienne réponse).
+function countOptions(range: number[], current: number) {
+  return range.includes(current) ? range : [...range, current].sort((a, b) => a - b);
+}
+
 export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
   const [rows, setRows] = useState<RsvpRow[]>(initialData);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -60,10 +82,20 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
     const confirmed = rows.filter((r) => r.will_attend);
     const declined = rows.filter((r) => !r.will_attend);
     const totalGuests = confirmed.reduce((sum, r) => sum + r.guest_count, 0);
+    // Pour la nourriture : adultes / enfants. Les anciennes réponses sans
+    // répartition sont comptées à part ("à préciser").
+    const adults = confirmed.reduce((sum, r) => sum + (r.adult_count ?? 0), 0);
+    const children = confirmed.reduce((sum, r) => sum + (r.child_count ?? 0), 0);
+    const unspecified = confirmed
+      .filter((r) => r.adult_count == null)
+      .reduce((sum, r) => sum + r.guest_count, 0);
     return {
       confirmedCount: confirmed.length,
       declinedCount: declined.length,
       totalGuests,
+      adults,
+      children,
+      unspecified,
     };
   }, [rows]);
 
@@ -80,26 +112,84 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
     URL.revokeObjectURL(url);
   }
 
-  async function toggleAttendance(row: RsvpRow) {
+  async function updateRow(
+    row: RsvpRow,
+    changes: { willAttend?: boolean; adultCount?: number; childCount?: number },
+    errorMessage: string,
+  ) {
     setUpdatingId(row.id);
-    const nextValue = !row.will_attend;
     try {
       const response = await fetch(`/api/admin/rsvp/${row.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ willAttend: nextValue }),
+        body: JSON.stringify(changes),
       });
       if (response.ok) {
         setRows((prev) =>
-          prev.map((r) => (r.id === row.id ? { ...r, will_attend: nextValue } : r)),
+          prev.map((r) =>
+            r.id === row.id
+              ? {
+                  ...r,
+                  ...(changes.willAttend !== undefined ? { will_attend: changes.willAttend } : {}),
+                  ...(changes.adultCount !== undefined && changes.childCount !== undefined
+                    ? {
+                        adult_count: changes.adultCount,
+                        child_count: changes.childCount,
+                        guest_count: changes.adultCount + changes.childCount,
+                      }
+                    : {}),
+                }
+              : r,
+          ),
         );
       } else {
         const data = await response.json().catch(() => null);
-        window.alert(data?.message ?? "Impossible de mettre à jour cette présence.");
+        window.alert(data?.message ?? errorMessage);
       }
     } finally {
       setUpdatingId(null);
     }
+  }
+
+  function toggleAttendance(row: RsvpRow) {
+    const nextValue = !row.will_attend;
+    // Une réponse "absent" est enregistrée avec 0 personne : en la repassant
+    // à "confirmé", on met 1 adulte par défaut (modifiable ensuite). Dans
+    // l'autre sens, les nombres existants ne sont jamais effacés.
+    const needsDefaultCount = nextValue && row.guest_count === 0;
+    updateRow(
+      row,
+      {
+        willAttend: nextValue,
+        ...(needsDefaultCount ? { adultCount: 1, childCount: 0 } : {}),
+      },
+      "Impossible de mettre à jour cette présence.",
+    );
+  }
+
+  // Une ancienne réponse sans répartition est affichée comme "tous adultes" ;
+  // dès qu'on modifie l'un des deux nombres, les deux sont enregistrés.
+  function currentAdults(row: RsvpRow) {
+    return row.adult_count ?? row.guest_count;
+  }
+  function currentChildren(row: RsvpRow) {
+    return row.child_count ?? 0;
+  }
+
+  function changeAdults(row: RsvpRow, adults: number) {
+    updateRow(
+      row,
+      { adultCount: adults, childCount: currentChildren(row) },
+      "Impossible de modifier le nombre d'adultes.",
+    );
+  }
+
+  function changeChildren(row: RsvpRow, children: number) {
+    updateRow(
+      row,
+      { adultCount: currentAdults(row), childCount: children },
+      "Impossible de modifier le nombre d'enfants.",
+    );
   }
 
   async function handleClearMessage(row: RsvpRow) {
@@ -186,6 +276,47 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
         </Card>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Adultes attendus
+            </CardTitle>
+            <UserRound className="h-5 w-5 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{stats.adults}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Enfants attendus
+            </CardTitle>
+            <Baby className="h-5 w-5 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{stats.children}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Répartition à préciser
+            </CardTitle>
+            <Users className="h-5 w-5 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold">{stats.unspecified}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {stats.unspecified > 0
+                ? "personnes d'anciennes réponses : choisis adultes / enfants dans le tableau"
+                : "toutes les réponses sont réparties"}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="flex items-center justify-between">
         <h2 className="font-display text-xl font-semibold">Toutes les réponses ({rows.length})</h2>
         <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={rows.length === 0}>
@@ -200,7 +331,8 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
               <tr>
                 <th className="px-4 py-3">Nom</th>
                 <th className="px-4 py-3">Courriel</th>
-                <th className="px-4 py-3">Personnes</th>
+                <th className="px-4 py-3">Adultes</th>
+                <th className="px-4 py-3">Enfants</th>
                 <th className="px-4 py-3">Présence</th>
                 <th className="px-4 py-3">Allergies</th>
                 <th className="px-4 py-3">Message</th>
@@ -213,12 +345,47 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
                 <tr key={row.id} className="align-top">
                   <td className="px-4 py-3 font-medium">{row.full_name}</td>
                   <td className="px-4 py-3 text-muted-foreground">{row.email}</td>
-                  <td className="px-4 py-3">{row.guest_count}</td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={currentAdults(row)}
+                      onChange={(e) => changeAdults(row, Number(e.target.value))}
+                      disabled={updatingId === row.id}
+                      aria-label={`Nombre d'adultes pour ${row.full_name}`}
+                      className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+                    >
+                      {countOptions(
+                        row.will_attend ? [1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 5, 6],
+                        currentAdults(row),
+                      ).map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                    {row.will_attend && row.adult_count == null && (
+                      <p className="mt-1 text-xs text-amber-700">à préciser</p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <select
+                      value={currentChildren(row)}
+                      onChange={(e) => changeChildren(row, Number(e.target.value))}
+                      disabled={updatingId === row.id}
+                      aria-label={`Nombre d'enfants pour ${row.full_name}`}
+                      className="h-9 rounded-lg border border-input bg-background px-2 text-sm disabled:opacity-50"
+                    >
+                      {countOptions([0, 1, 2, 3, 4], currentChildren(row)).map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="px-4 py-3">
                     <button
                       onClick={() => toggleAttendance(row)}
                       disabled={updatingId === row.id}
-                      title="Cliquer pour corriger manuellement"
+                      title="Cliquer pour basculer entre Confirmé et Absent"
                     >
                       <Badge variant={row.will_attend ? "default" : "destructive"}>
                         {row.will_attend ? "Confirmé" : "Absent"}
@@ -262,7 +429,7 @@ export function AdminRsvpTable({ initialData }: { initialData: RsvpRow[] }) {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground">
                     Aucune réponse pour le moment.
                   </td>
                 </tr>

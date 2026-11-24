@@ -74,6 +74,10 @@ npm run dev
   mais garde le message pour bébé. **Si ta table `rsvp_responses` existe déjà** (créée avant cet
   ajout), exécute une fois la mise à jour de contrainte notée dans [`schema.sql`](./schema.sql)
   juste après `get_public_baby_messages` — sinon un refus échouera silencieusement en base.
+- **Adultes / enfants** : le formulaire demande le nombre d'adultes et d'enfants (pour calculer la
+  nourriture) ; `guest_count` reste le total. Les anciennes réponses restent « à préciser » dans
+  `/admin`. Exécute une fois [`rsvp-adultes-enfants.sql`](./rsvp-adultes-enfants.sql) (migration
+  additive, rien n'est supprimé).
 - **Lien du registre Amazon** : `amazonRegistryUrl` dans [`lib/site-config.ts`](./lib/site-config.ts).
 
 ## Registre de cadeaux personnalisé
