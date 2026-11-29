@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { BookHeart } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { resolveIsLocked } from "@/lib/registry-lock";
 import { AdminRsvpTable, type RsvpRow } from "@/components/admin/rsvp-table";
@@ -97,7 +100,14 @@ export default async function AdminPage() {
               Gestion des présences pour le baby shower de Bébé Lafrenière.
             </p>
           </div>
-          <LogoutButton />
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild variant="outline">
+              <Link href="/admin/album">
+                <BookHeart className="h-4 w-4" /> Album souvenir
+              </Link>
+            </Button>
+            <LogoutButton />
+          </div>
         </header>
 
         {rsvpError ? (
