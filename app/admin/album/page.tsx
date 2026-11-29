@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { resolveIsLocked } from "@/lib/registry-lock";
 import { AlbumBook } from "@/components/album/album-book";
 import { PrintButton } from "@/components/album/print-button";
 import { Button } from "@/components/ui/button";
-import type { AlbumBet, AlbumGift, AlbumRsvp } from "@/lib/album";
+import type { AlbumBet, AlbumRsvp } from "@/lib/album";
 
 export const dynamic = "force-dynamic";
 
@@ -16,16 +15,11 @@ export const metadata = { title: "Album souvenir — Bébé Lafrenière" };
 export default async function AlbumPage() {
   const supabase = createClient();
 
-  const [rsvp, lock, gifts, settings, guesses, bets] = await Promise.all([
+  const [rsvp, settings, guesses, bets] = await Promise.all([
     supabase
       .from("rsvp_responses")
       .select("full_name, will_attend, guest_count, adult_count, child_count, message_for_baby, created_at")
       .order("created_at", { ascending: true }),
-    supabase.from("registry_lock").select("is_locked").eq("id", true).maybeSingle(),
-    supabase
-      .from("gift_items")
-      .select("id, name, image_url, category, purchased_at")
-      .eq("is_purchased", true),
     supabase.from("gender_reveal_settings").select("baby_gender").eq("id", true).maybeSingle(),
     supabase.from("gender_reveal_guesses").select("guess"),
     supabase.from("gender_bets").select("bettor_name, amount, choice, status"),
@@ -48,8 +42,6 @@ export default async function AlbumPage() {
   }
 
   for (const [label, error] of [
-    ["verrou", lock.error],
-    ["cadeaux", gifts.error],
     ["configuration du jeu", settings.error],
     ["votes", guesses.error],
     ["paris", bets.error],
@@ -87,8 +79,6 @@ export default async function AlbumPage() {
       <AlbumBook
         data={{
           rsvps: rsvpRows ?? [],
-          gifts: (gifts.data ?? []) as AlbumGift[],
-          giftsLocked: resolveIsLocked(lock.data, lock.error),
           babyGender: gender === "girl" || gender === "boy" ? gender : null,
           guesses: guessCounts,
           bets: (bets.data ?? []) as AlbumBet[],

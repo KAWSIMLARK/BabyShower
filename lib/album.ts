@@ -12,14 +12,6 @@ export type AlbumRsvp = {
   created_at: string;
 };
 
-export type AlbumGift = {
-  id: string;
-  name: string;
-  image_url: string | null;
-  category: "cadeau" | "livre" | "bebe";
-  purchased_at: string | null;
-};
-
 export type AlbumBet = {
   bettor_name: string;
   amount: number;
@@ -29,9 +21,6 @@ export type AlbumBet = {
 
 export type AlbumData = {
   rsvps: AlbumRsvp[];
-  gifts: AlbumGift[];
-  // Cadenas du registre actif : on ne révèle alors pas les cadeaux offerts.
-  giftsLocked: boolean;
   babyGender: "girl" | "boy" | null;
   guesses: { girl: number; boy: number };
   bets: AlbumBet[];
@@ -55,7 +44,7 @@ export const coverPhoto = photo(1, "Arche de ballons safari et bannière Bienven
 // Trois pages de photos, intercalées entre les sections de données.
 export const photoGalleries: { title: string; kicker: string; photos: AlbumPhoto[] }[] = [
   {
-    kicker: "Les amis et la famille",
+    kicker: "Autour de toi",
     title: "Le grand jour",
     photos: [
       photo(19, "Souvenir du grand jour"),
@@ -67,28 +56,28 @@ export const photoGalleries: { title: string; kicker: string; photos: AlbumPhoto
     ],
   },
   {
-    kicker: "Déballage en famille",
-    title: "Les cadeaux",
+    kicker: "Des sourires pour toi",
+    title: "Tes parents, entourés",
     photos: [
-      photo(3, "Souvenir du déballage des cadeaux"),
-      photo(4, "Souvenir du déballage des cadeaux"),
-      photo(5, "Souvenir du déballage des cadeaux"),
-      photo(6, "Souvenir du déballage des cadeaux"),
-      photo(7, "Souvenir du déballage des cadeaux"),
-      photo(8, "Souvenir du déballage des cadeaux"),
+      photo(3, "Souvenir de la fête"),
+      photo(4, "Souvenir de la fête"),
+      photo(5, "Souvenir de la fête"),
+      photo(6, "Souvenir de la fête"),
+      photo(7, "Souvenir de la fête"),
+      photo(8, "Souvenir de la fête"),
     ],
   },
   {
     kicker: "Des souvenirs à garder",
-    title: "Entourés d’amour",
+    title: "Tant d’amour pour toi",
     photos: [
-      photo(10, "Souvenir de la fête entouré·e d’amour"),
-      photo(11, "Souvenir de la fête entouré·e d’amour"),
-      photo(12, "Souvenir de la fête entouré·e d’amour"),
-      photo(13, "Souvenir de la fête entouré·e d’amour"),
-      photo(14, "Souvenir de la fête entouré·e d’amour"),
-      photo(15, "Souvenir de la fête entouré·e d’amour"),
-      photo(16, "Souvenir de la fête entouré·e d’amour", true),
+      photo(10, "Souvenir de la fête"),
+      photo(11, "Souvenir de la fête"),
+      photo(12, "Souvenir de la fête"),
+      photo(13, "Souvenir de la fête"),
+      photo(14, "Souvenir de la fête"),
+      photo(15, "Souvenir de la fête"),
+      photo(16, "Souvenir de la fête", true),
     ],
   },
 ];
@@ -97,15 +86,6 @@ export const photoCount = photoGalleries.reduce((n, g) => n + g.photos.length, 0
 
 const money = new Intl.NumberFormat("fr-CA", { style: "currency", currency: "CAD" });
 export const formatMoney = (value: number) => money.format(value);
-
-export function formatDay(iso: string | null) {
-  if (!iso) return "";
-  return new Date(iso).toLocaleDateString("fr-CA", {
-    day: "numeric",
-    month: "long",
-    timeZone: "America/Toronto",
-  });
-}
 
 export function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
@@ -130,18 +110,6 @@ export function buildMessages(rsvps: AlbumRsvp[]) {
   return rsvps
     .filter((r) => r.message_for_baby && r.message_for_baby.trim().length > 0)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
-}
-
-export function buildGifts(gifts: AlbumGift[]) {
-  const offered = gifts
-    .filter((g) => g.purchased_at)
-    .sort((a, b) => (a.purchased_at ?? "").localeCompare(b.purchased_at ?? ""));
-  return {
-    bebe: offered.filter((g) => g.category === "bebe"),
-    cadeau: offered.filter((g) => g.category === "cadeau"),
-    livre: offered.filter((g) => g.category === "livre"),
-    total: offered.length,
-  };
 }
 
 // Pari à la pari-mutuel (même formule que le tableau admin) : chaque

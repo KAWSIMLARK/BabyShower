@@ -4,54 +4,33 @@ import { siteConfig } from "@/lib/site-config";
 import {
   buildAttendance,
   buildBetting,
-  buildGifts,
   buildMessages,
   coverPhoto,
-  formatDay,
   formatMoney,
-  photoCount,
   photoGalleries,
   plural,
   type AlbumData,
-  type AlbumGift,
-  type AlbumPhoto,
 } from "@/lib/album";
 import "./album.css";
 
-const TILTS = ["-1.6deg", "1deg", "-0.8deg", "1.5deg", "-1deg", "0.8deg", "-1.3deg"];
-
-function Leaf({ style, flip }: { style: CSSProperties; flip?: boolean }) {
+// Taches de girafe : polygones aux coins arrondis (trait épais + jointure ronde).
+function Blobs({ style, color }: { style: CSSProperties; color: string }) {
   return (
     <svg
-      className="alb-leaf"
-      viewBox="0 0 100 100"
-      width="120"
-      height="120"
+      className="alb-blobs"
+      viewBox="0 0 220 220"
+      width="220"
+      height="220"
       aria-hidden="true"
-      style={{ ...style, transform: `${style.transform ?? ""} ${flip ? "scaleX(-1)" : ""}` }}
+      style={style}
     >
-      <path
-        d="M50 6 C80 20 94 52 70 90 C60 98 42 98 30 90 C6 52 20 20 50 6Z"
-        fill="#6f8545"
-        opacity="0.85"
-      />
-      <path d="M50 12 L50 94" stroke="#fbf5e8" strokeWidth="2" opacity="0.7" fill="none" />
-      <path
-        d="M50 32 L34 22 M50 46 L28 36 M50 60 L30 52 M50 32 L66 22 M50 46 L72 36 M50 60 L70 52"
-        stroke="#fbf5e8"
-        strokeWidth="1.6"
-        opacity="0.6"
-        fill="none"
-      />
+      <g fill={color} stroke={color} strokeWidth="14" strokeLinejoin="round">
+        <path d="M30 40 L78 24 L104 62 L82 108 L36 96Z" />
+        <path d="M128 18 L176 34 L186 78 L148 96 L116 64Z" />
+        <path d="M118 128 L168 120 L196 160 L164 198 L120 182Z" />
+        <path d="M20 140 L58 132 L74 168 L44 196 L14 176Z" />
+      </g>
     </svg>
-  );
-}
-
-function Pawprints() {
-  return (
-    <div className="alb-divider" aria-hidden="true">
-      <span>🐾</span>
-    </div>
   );
 }
 
@@ -65,60 +44,17 @@ function SectionHead({
   subtitle?: ReactNode;
 }) {
   return (
-    <header>
+    <header className="alb-head">
       <p className="alb-kicker">{kicker}</p>
       <h2 className="alb-title">{title}</h2>
       {subtitle ? <p className="alb-subtitle">{subtitle}</p> : null}
-      <Pawprints />
     </header>
-  );
-}
-
-function Polaroid({ photo, index }: { photo: AlbumPhoto; index: number }) {
-  return (
-    <figure
-      className={`alb-polaroid${photo.landscape ? " landscape" : ""}`}
-      style={{ "--tilt": TILTS[index % TILTS.length] } as CSSProperties}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={photo.src} alt={photo.alt} />
-    </figure>
-  );
-}
-
-function GiftGroup({ title, emoji, items }: { title: string; emoji: string; items: AlbumGift[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div className="alb-gift-group">
-      <h3 className="alb-subhead" style={{ marginTop: 0 }}>
-        {emoji} {title} · {items.length}
-      </h3>
-      <div className="alb-gifts">
-        {items.map((gift) => (
-          <div key={gift.id} className="alb-gift">
-            <div className="thumb">
-              {gift.image_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={gift.image_url} alt="" />
-              ) : (
-                <span aria-hidden="true">🎁</span>
-              )}
-            </div>
-            <div>
-              <div className="name">{gift.name}</div>
-              <div className="date">Réservé le {formatDay(gift.purchased_at)}</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
 export function AlbumBook({ data }: { data: AlbumData }) {
   const attendance = buildAttendance(data.rsvps);
   const messages = buildMessages(data.rsvps);
-  const gifts = buildGifts(data.gifts);
   const betting = buildBetting(data.bets, data.babyGender);
 
   const votes = data.guesses.girl + data.guesses.boy;
@@ -138,8 +74,11 @@ export function AlbumBook({ data }: { data: AlbumData }) {
     <section className="alb-sheet">
       <SectionHead kicker={gallery.kicker} title={gallery.title} />
       <div className="alb-gallery">
-        {gallery.photos.map((photo, i) => (
-          <Polaroid key={photo.src} photo={photo} index={i} />
+        {gallery.photos.map((photo) => (
+          <figure key={photo.src} className={`alb-photo${photo.landscape ? " wide" : ""}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo.src} alt={photo.alt} />
+          </figure>
         ))}
       </div>
     </section>
@@ -148,56 +87,62 @@ export function AlbumBook({ data }: { data: AlbumData }) {
   return (
     <div className="alb-root">
       {/* ===== Couverture ===== */}
-      <section className="alb-sheet alb-cover">
-        <div className="alb-spots top" aria-hidden="true" />
-        <div className="alb-spots bottom" aria-hidden="true" />
-        <Leaf style={{ top: 40, left: -14, transform: "rotate(-20deg)" }} />
-        <Leaf style={{ top: 40, right: -14, transform: "rotate(20deg)" }} flip />
-        <p className="tagline">Born to be wild</p>
-        <h1>Album souvenir</h1>
-        <p className="sub">{siteConfig.title}</p>
+      <section className="alb-sheet alb-dark alb-cover">
+        <Blobs style={{ top: -50, right: -50 }} color="#3d4b2f" />
+        <Blobs style={{ bottom: 120, left: -90, transform: "rotate(40deg)" }} color="#3d4b2f" />
+        <div>
+          <p className="alb-kicker">Born to be wild</p>
+          <h1>
+            Pour toi,
+            <br />
+            <span>bébé.</span>
+          </h1>
+          <p className="sub">
+            L’album souvenir de ton baby shower, pour que tu saches à quel point on t’attendait.
+          </p>
+        </div>
         <div className="alb-arch">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={coverPhoto.src} alt={coverPhoto.alt} />
         </div>
-        <p className="when">
-          <strong>{siteConfig.eventDateLabel}</strong> · {siteConfig.eventTimeLabel}
-          <br />
-          {siteConfig.location.name}, {siteConfig.location.city}
-        </p>
+        <div className="meta">
+          <div>
+            <strong>Quand</strong>
+            {siteConfig.eventDateLabel} · {siteConfig.eventTimeLabel}
+          </div>
+          <div>
+            <strong>Où</strong>
+            {siteConfig.location.name}, {siteConfig.location.city}
+          </div>
+        </div>
       </section>
 
       {/* ===== Introduction ===== */}
       <section className="alb-sheet">
-        <SectionHead kicker="Notre histoire du jour" title="Une journée safari" />
+        <SectionHead kicker="Ton baby shower" title="Une journée pour toi" />
         <p className="alb-lead">
-          Famille et amis se sont réunis autour de Bébé Lafrenière pour une matinée remplie de
-          rires, de cadeaux, de jeux et de mots doux. Voici de quoi s’en souvenir longtemps.
+          Bébé, ce jour-là, tous ceux qui t’aiment se sont réunis rien que pour toi. Il y a eu des
+          rires, des jeux, des paris et beaucoup de mots doux. Voici comment c’était, juste avant
+          ton arrivée.
         </p>
         <div className="alb-stats">
           <div className="alb-stat">
             <div className="n">{attendance.people}</div>
-            <div className="l">personnes attendues</div>
+            <div className="l">personnes sont venues pour toi</div>
           </div>
           <div className="alb-stat">
             <div className="n">{messages.length}</div>
-            <div className="l">{messages.length === 1 ? "message pour bébé" : "messages pour bébé"}</div>
-          </div>
-          <div className="alb-stat">
-            <div className="n">{data.giftsLocked ? "—" : gifts.total}</div>
-            <div className="l">cadeaux réservés sur le site</div>
+            <div className="l">{messages.length === 1 ? "mot doux écrit" : "mots doux écrits"} pour toi</div>
           </div>
           <div className="alb-stat">
             <div className="n">{votes}</div>
-            <div className="l">{votes === 1 ? "mission terminée" : "missions terminées"}</div>
+            <div className="l">
+              {votes === 1 ? "invité a" : "invités ont"} cherché ton secret
+            </div>
           </div>
           <div className="alb-stat">
             <div className="n">{betting.accepted.length}</div>
-            <div className="l">{betting.accepted.length === 1 ? "pari amical" : "paris amicaux"}</div>
-          </div>
-          <div className="alb-stat">
-            <div className="n">{photoCount}</div>
-            <div className="l">photos souvenirs</div>
+            <div className="l">{betting.accepted.length === 1 ? "pari sur toi" : "paris sur toi"}</div>
           </div>
         </div>
       </section>
@@ -205,12 +150,12 @@ export function AlbumBook({ data }: { data: AlbumData }) {
       {/* ===== Présences ===== */}
       <section className="alb-sheet">
         <SectionHead
-          kicker="La grande troupe"
-          title="Ils ont répondu présent"
+          kicker="Ils étaient là"
+          title="Ceux qui t’attendaient"
           subtitle={
             <>
-              {plural(attendance.confirmed.length, "réponse confirmée", "réponses confirmées")} ·{" "}
-              {plural(attendance.people, "personne", "personnes")}
+              {plural(attendance.confirmed.length, "invitation acceptée", "invitations acceptées")}{" "}
+              · {plural(attendance.people, "personne", "personnes")}
               {attendance.adults + attendance.children > 0 && (
                 <>
                   {" "}
@@ -246,7 +191,7 @@ export function AlbumBook({ data }: { data: AlbumData }) {
 
         {attendance.declined.length > 0 && (
           <>
-            <h3 className="alb-subhead">💌 Avec nous par la pensée</h3>
+            <h3 className="alb-subhead">Là par la pensée</h3>
             <p className="alb-note">{attendance.declined.map((r) => r.full_name).join(" · ")}</p>
           </>
         )}
@@ -257,9 +202,9 @@ export function AlbumBook({ data }: { data: AlbumData }) {
       {/* ===== Messages ===== */}
       <section className="alb-sheet">
         <SectionHead
-          kicker="Pour toi, bébé"
+          kicker="Écrits pour toi"
           title="Les mots doux"
-          subtitle="Les petits mots laissés par celles et ceux qui t’attendent avec impatience."
+          subtitle="Ceux qui t’aiment t’ont laissé ces petits mots. Relis-les quand tu seras grand."
         />
         {messages.length === 0 ? (
           <p className="alb-empty">Aucun message pour le moment.</p>
@@ -268,37 +213,11 @@ export function AlbumBook({ data }: { data: AlbumData }) {
             {messages.map((m) => (
               <blockquote key={`${m.full_name}-${m.created_at}`} className="alb-msg">
                 <p>{m.message_for_baby?.trim()}</p>
-                <div className="by">— {m.full_name}</div>
+                <div className="by">{m.full_name}</div>
               </blockquote>
             ))}
           </div>
         )}
-      </section>
-
-      {/* ===== Cadeaux ===== */}
-      <section className="alb-sheet">
-        <SectionHead
-          kicker="Merci pour tant de générosité"
-          title="Les cadeaux"
-          subtitle="Les articles réservés avec « Je l’offre » sur le site, dans l’ordre où ils ont été choisis."
-        />
-        {data.giftsLocked ? (
-          <p className="alb-empty">
-            Le registre est verrouillé (cadenas de surprise). Déverrouille-le dans le tableau de bord
-            pour que les cadeaux réservés apparaissent ici, puis recharge cette page.
-          </p>
-        ) : gifts.total === 0 ? (
-          <p className="alb-empty">Aucun cadeau n’a été réservé sur le site.</p>
-        ) : (
-          <>
-            <GiftGroup title="Registre pour bébé" emoji="🍼" items={gifts.bebe} />
-            <GiftGroup title="Cadeaux spéciaux" emoji="🎁" items={gifts.cadeau} />
-            <GiftGroup title="Idées de livres" emoji="📚" items={gifts.livre} />
-          </>
-        )}
-        <p className="alb-note" style={{ marginTop: 26, textAlign: "center" }}>
-          Plusieurs cadeaux ont aussi été apportés en main propre : tous ne passent pas par le site.
-        </p>
       </section>
 
       {renderGallery(galleryB)}
@@ -306,23 +225,23 @@ export function AlbumBook({ data }: { data: AlbumData }) {
       {/* ===== Missions Bébé Lafrenière ===== */}
       <section className="alb-sheet">
         <SectionHead
-          kicker="Le jeu des invités"
+          kicker="Le jeu de tes invités"
           title={jeuxConfig.intro.title}
-          subtitle="Trois missions à réussir pour dévoiler le plus grand secret de l’année."
+          subtitle="Pour découvrir ton secret, tes invités ont dû réussir trois missions."
         />
         <div className="alb-missions">
           {jeuxConfig.missions.map((mission, i) => (
             <div key={mission.label} className="alb-mission">
-              <div className="sym" aria-hidden="true">
+              <span className="sym" aria-hidden="true">
                 {mission.symbol}
-              </div>
-              <div className="num">Mission {i + 1}</div>
+              </span>
+              <div className="num">0{i + 1}</div>
               <div className="lab">{mission.label}</div>
             </div>
           ))}
         </div>
 
-        <h3 className="alb-subhead">🗳️ Team Fille ou Team Garçon ?</h3>
+        <h3 className="alb-subhead">Team Fille ou Team Garçon ?</h3>
         {votes === 0 ? (
           <p className="alb-empty">Aucun vote n’a été enregistré.</p>
         ) : (
@@ -339,18 +258,17 @@ export function AlbumBook({ data }: { data: AlbumData }) {
                 </div>
               )}
             </div>
-            <p className="alb-note" style={{ marginTop: 10, textAlign: "center" }}>
-              {plural(votes, "vote", "votes")} · {girlPct} % Team Fille, {boyPct} % Team Garçon
+            <p className="alb-note" style={{ marginTop: 12 }}>
+              {plural(votes, "vote", "votes")} : {girlPct} % pensaient à une fille, {boyPct} % à un
+              garçon.
             </p>
           </>
         )}
 
         <div className={`alb-reveal ${data.babyGender ?? "none"}`}>
-          <p className="alb-kicker" style={{ marginBottom: 8 }}>
-            Le secret dévoilé
-          </p>
+          <p className="alb-kicker">Ton secret dévoilé</p>
           <div className="big">{reveal ? reveal.title : "Le secret n’est pas encore configuré"}</div>
-          {reveal && <p style={{ marginTop: 8 }}>{reveal.subtitle}</p>}
+          {reveal && <p className="s">{reveal.subtitle}</p>}
         </div>
       </section>
 
@@ -358,8 +276,8 @@ export function AlbumBook({ data }: { data: AlbumData }) {
       <section className="alb-sheet">
         <SectionHead
           kicker="Entre amis, pour le plaisir"
-          title="Le pari amical"
-          subtitle="Chaque mise allait dans un pot commun ; les gagnant·es se partagent le tout au prorata de leur mise."
+          title="Ils ont parié sur toi"
+          subtitle="Chaque mise allait dans un pot commun, partagé entre les gagnant·es au prorata de leur mise."
         />
         {betting.accepted.length === 0 ? (
           <p className="alb-empty">Aucune mise acceptée.</p>
@@ -368,15 +286,11 @@ export function AlbumBook({ data }: { data: AlbumData }) {
             <div className="alb-pools">
               <div className="alb-stat">
                 <div className="n">{formatMoney(betting.poolGirl)}</div>
-                <div className="l">
-                  côté Fille · {plural(betting.girlBets.length, "mise", "mises")}
-                </div>
+                <div className="l">sur une fille · {plural(betting.girlBets.length, "mise", "mises")}</div>
               </div>
               <div className="alb-stat">
                 <div className="n">{formatMoney(betting.poolBoy)}</div>
-                <div className="l">
-                  côté Garçon · {plural(betting.boyBets.length, "mise", "mises")}
-                </div>
+                <div className="l">sur un garçon · {plural(betting.boyBets.length, "mise", "mises")}</div>
               </div>
               <div className="alb-stat">
                 <div className="n">{formatMoney(betting.total)}</div>
@@ -386,7 +300,7 @@ export function AlbumBook({ data }: { data: AlbumData }) {
 
             {reveal && (
               <>
-                <h3 className="alb-subhead">🏆 Les gagnant·es</h3>
+                <h3 className="alb-subhead">Les gagnant·es</h3>
                 {betting.winners.length === 0 ? (
                   <p className="alb-note">Personne n’avait parié sur le bon côté.</p>
                 ) : (
@@ -402,7 +316,7 @@ export function AlbumBook({ data }: { data: AlbumData }) {
                       {betting.winners.map((w, i) => (
                         <tr key={`${w.name}-${i}`}>
                           <td>
-                            <span className="alb-chip win">{w.name}</span>
+                            <strong>{w.name}</strong>
                           </td>
                           <td className="num">{formatMoney(w.amount)}</td>
                           <td className="num">
@@ -416,7 +330,7 @@ export function AlbumBook({ data }: { data: AlbumData }) {
               </>
             )}
 
-            <h3 className="alb-subhead">🎟️ Toutes les mises</h3>
+            <h3 className="alb-subhead">Toutes les mises</h3>
             <table className="alb-table">
               <thead>
                 <tr>
@@ -453,17 +367,14 @@ export function AlbumBook({ data }: { data: AlbumData }) {
       {renderGallery(galleryC)}
 
       {/* ===== Mot de la fin ===== */}
-      <section className="alb-sheet alb-closing">
-        <div className="alb-spots top" aria-hidden="true" />
-        <div className="alb-spots bottom" aria-hidden="true" />
-        <Leaf style={{ bottom: 40, left: -14, transform: "rotate(-160deg)" }} />
-        <Leaf style={{ bottom: 40, right: -14, transform: "rotate(160deg)" }} flip />
-        <p className="alb-kicker">Merci</p>
-        <p className="thanks" style={{ marginTop: 14 }}>
-          Merci d’avoir fait de cette journée un souvenir inoubliable. Bébé Lafrenière est déjà
-          entouré de tant d’amour.
+      <section className="alb-sheet alb-dark alb-closing">
+        <Blobs style={{ bottom: -60, right: -60 }} color="#3d4b2f" />
+        <p className="alb-kicker">Bienvenue, bébé</p>
+        <p className="letter">
+          Tu as reçu tellement d’amour avant même d’arriver. Garde cet album : un jour, tu pourras
+          relire les mots de ceux qui t’attendaient, et tu sauras que <em>tout le monde t’aimait déjà</em>.
         </p>
-        <p className="sign">Avec toute notre affection, les futurs parents 🦒</p>
+        <p className="sign">Avec tout notre amour, papa et maman</p>
       </section>
     </div>
   );
