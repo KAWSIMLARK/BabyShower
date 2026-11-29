@@ -267,7 +267,7 @@ export function AlbumBook({ data }: { data: AlbumData }) {
           <div className="alb-messages">
             {messages.map((m) => (
               <blockquote key={`${m.full_name}-${m.created_at}`} className="alb-msg">
-                <p>« {m.message_for_baby?.trim()} »</p>
+                <p>{m.message_for_baby?.trim()}</p>
                 <div className="by">— {m.full_name}</div>
               </blockquote>
             ))}

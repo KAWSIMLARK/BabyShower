@@ -351,20 +351,33 @@
 }
 
 .alb-msg {
+  --accent: var(--terra);
+  position: relative;
   break-inside: avoid;
   margin: 0 0 18px;
   background: #fff;
-  border-left: 5px solid var(--terra);
-  border-radius: 4px 14px 14px 4px;
-  padding: 16px 18px 14px;
+  border: 1px solid var(--tan);
+  border-radius: 14px;
+  padding: 30px 18px 14px;
   box-shadow: 0 3px 10px rgba(59, 50, 38, 0.1);
 }
 
+.alb-msg::before {
+  content: "“";
+  position: absolute;
+  top: 2px;
+  left: 14px;
+  font-family: var(--font-display), serif;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
 .alb-msg:nth-child(3n + 2) {
-  border-left-color: var(--olive);
+  --accent: var(--olive);
 }
 .alb-msg:nth-child(3n) {
-  border-left-color: var(--mustard);
+  --accent: var(--mustard);
 }
 
 .alb-msg p {
